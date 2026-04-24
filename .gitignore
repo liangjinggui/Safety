@@ -185,4 +185,5 @@ cython_debug/
 /outputs
 /sensitive
 /z_scripts/apis.sh
+/z_scripts/test_scripts
 /src
