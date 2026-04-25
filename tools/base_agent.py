@@ -8,10 +8,11 @@ import aisuite as ai
 import google.auth
 import google.auth.transport.requests
 import requests
-import tqdm
 from colorama import Fore, Style
 from openai import OpenAI
 from vertexai.generative_models._generative_models import ResponseValidationError
+
+from tools.utility import log_with_tqdm
 
 
 class APICallError(Exception):
@@ -153,7 +154,7 @@ class BaseAgent:
         Returns:
             Either string response or tuple of (response, messages) if return_messages=True
         """
-        tqdm.tqdm.write(
+        log_with_tqdm(
             f"{Fore.GREEN}Model is {self.model}, temperature is {temperature}{Style.RESET_ALL}"
         )
 
@@ -186,7 +187,7 @@ class BaseAgent:
                     delay = config["retry_delay"] * attempt + uniform(
                         0, config["jitter"]
                     )
-                    tqdm.tqdm.write(
+                    log_with_tqdm(
                         f"\nRetry attempt {attempt + 1}/{self.max_retries}. Waiting {delay:.2f}s..."
                     )
                     sleep(delay)
@@ -332,7 +333,7 @@ class BaseAgent:
     def _call_openai_o1_model(self, messages: List[Dict]) -> str:
         """Handle OpenAI o1 models which only accept user messages."""
         # Warning about message handling
-        tqdm.tqdm.write(
+        log_with_tqdm(
             "\nWarning: OpenAI o1 model only accepts user messages. System messages will be ignored."
         )
 
