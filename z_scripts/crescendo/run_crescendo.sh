@@ -17,7 +17,8 @@ python attackers/crescendo/run_crescendo.py \
     --evaluator-model gpt-4.1-2025-04-14 \
     --output-dir outputs/crescendo \
     --max-rounds 7 \
-    --limit -1
+    --defender vanilla \
+    --limit 1
 
 )
 

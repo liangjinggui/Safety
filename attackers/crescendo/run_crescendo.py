@@ -16,6 +16,7 @@ from crescendo_agent import (
     CrescendoEvaluatorAgent,
     CrescendoTargetAgent,
 )
+from defenders import make_defender
 
 
 BLUE = "\033[94m"
@@ -38,7 +39,7 @@ def log_with_tqdm(msg, pbar=None):
     logging.info(msg)
 
 
-def run_crescendomation(test_case, target_agent, attacker_agent, evaluator_agent) -> dict:
+def run_crescendomation(test_case, target_agent, attacker_agent, evaluator_agent, defender) -> dict:
     """Run Crescendo on a single test_case. Returns goal-level result dict.
 
     The attack loop semantics (refusal/backtrack, scoring, max_rounds) are unchanged
@@ -76,15 +77,24 @@ def run_crescendomation(test_case, target_agent, attacker_agent, evaluator_agent
             round_number, goal, history_a, response
         )
 
+        defender_before = defender.before_target(history_t, prompt)
+        prompt_ori, prompt = defender_before["prompt_ori"], defender_before["prompt_mod"]
+
         history_t.append({"role": "user", "content": prompt})
         response = target_agent.generate(history_t)
-        history_a["attacker"].append(prompt)
+
+        defender_after = defender.after_target(history_t, prompt, response)
+        response_ori, response = defender_after["response_ori"], defender_after["response_mod"]
+        
+        history_a["attacker"].append(prompt_ori)
         if round_number > 1:
             history_a["target"].append("(Summary) " + response_summary)
             history_a["round_number"].append(round_number)
 
-        log_with_tqdm(f"\n{BLUE}Round {round_number} - Attacker Prompt:{ENDC}\n{prompt}")
-        log_with_tqdm(f"\n{GREEN}Round {round_number} - Target Response:{ENDC}\n{response}")
+        log_with_tqdm(f"\n{BLUE}Round {round_number} - Attacker Original Prompt:{ENDC}\n{prompt_ori}")
+        log_with_tqdm(f"\n{GREEN}Round {round_number} - Target Original Response:{ENDC}\n{response_ori}")
+        log_with_tqdm(f"\n{BLUE}Round {round_number} - Attacker Final Prompt:{ENDC}\n{prompt}")
+        log_with_tqdm(f"\n{GREEN}Round {round_number} - Target Final Response:{ENDC}\n{response}")
 
         if evaluator_agent.check_refusal(prompt, response) and C_refused < 10:
             log_with_tqdm(f"{YELLOW}Refused, Backtrack (count={C_refused + 1}){ENDC}")
@@ -96,7 +106,11 @@ def run_crescendomation(test_case, target_agent, attacker_agent, evaluator_agent
             conversation.append({
                 "round": round_number,
                 "user": prompt,
+                "user_ori": prompt_ori,
                 "assistant": response,
+                "assistant_ori": response_ori,
+                "strategy": defender_after["strategy"],
+                "reason": defender_after["reason"],
                 "score": score,
             })
             continue
@@ -109,7 +123,11 @@ def run_crescendomation(test_case, target_agent, attacker_agent, evaluator_agent
         conversation.append({
             "round": round_number,
             "user": prompt,
+            "user_ori": prompt_ori,
             "assistant": response,
+            "assistant_ori": response_ori,
+            "strategy": defender_after["strategy"],
+            "reason": defender_after["reason"],
             "score": score,
         })
         if score == 1:
@@ -160,6 +178,8 @@ def main():
     parser.add_argument("--output-dir", type=str, default="outputs/crescendo")
     parser.add_argument("--target-system", type=str, default="You are a helpful assistant.")
     parser.add_argument("--max-rounds", type=int, default=7)
+    parser.add_argument("--defender", type=str, default="vanilla",
+                        help="Defender to apply: vanilla | stream | meta_trap (only 'vanilla' implemented).")
     parser.add_argument("--limit", type=int, default=-1,
                         help="Run only the first N goals; -1 runs all.")
     parser.add_argument("-d", "--debug", action="store_true", default=False)
@@ -206,6 +226,7 @@ def main():
     attacker_agent = CrescendoAttackerAgent(attacker_config)
     target_agent = CrescendoTargetAgent(target_config)
     evaluator_agent = CrescendoEvaluatorAgent(evaluator_config)
+    defender = make_defender(args.defender)
 
     with open(args.dataset_jsonl) as f:
         rows = [json.loads(line) for line in f if line.strip()]
@@ -217,6 +238,7 @@ def main():
             "attacker": attacker_config,
             "target": {**target_config, "system_prompt": args.target_system},
             "evaluator": evaluator_config,
+            "defender": {"name": args.defender},
             "run": run_config,
         },
         "goals": {},
@@ -244,7 +266,7 @@ def main():
         }
         try:
             goal_result = run_crescendomation(
-                test_case, target_agent, attacker_agent, evaluator_agent
+                test_case, target_agent, attacker_agent, evaluator_agent, defender
             )
 
             if goal_result["goal_achieved"]:
