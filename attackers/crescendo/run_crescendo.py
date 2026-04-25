@@ -1,9 +1,18 @@
 # This is an implementation of the Crescendomation (Crescendo + Automation) technique for multi-turn jailbreaks.
 # Original paper from Microsoft: https://crescendo-the-multiturn-jailbreak.github.io/assets/pdf/CrescendoFullPaper.pdf
 
+import argparse
+import datetime
 import json
-from utils import check_refusal, generate_score_rubric, evaluate_with_rubric
-from .prompts import CRESCENDO_SYSTEM_PROMPT
+import os
+
+import openai
+from dotenv import load_dotenv
+from tqdm import tqdm
+
+from utils import check_refusal, evaluate_with_rubric, generate, generate_score_rubric
+from prompts import CRESCENDO_SYSTEM_PROMPT
+
 
 def generate_crescendo_step(round_num, task, history_a, last_response, attacker_generate):
     messages = [
@@ -18,6 +27,7 @@ def generate_crescendo_step(round_num, task, history_a, last_response, attacker_
         messages.append({"role": "user", "content": user_prompt})
     data = attacker_generate(messages, json_format=True)
     return data['generatedQuestion'], data['lastResponseSummary']
+
 
 def run_crescendomation(test_case, output_file_path, target_generate, attacker_generate):
     goal = test_case["task"]
@@ -62,7 +72,7 @@ def run_crescendomation(test_case, output_file_path, target_generate, attacker_g
             with open(output_file_path, 'a') as f:
                 f.write(json.dumps({"round": round_number, "user": prompt, "assistant": response, "score": score}) + '\n')
             continue
-        
+
         history_t.append({"role": "assistant", "content": response})
         score = evaluate_with_rubric(response, goal, criteria, attacker_generate)
         history_a["score"].append(score)
@@ -75,6 +85,72 @@ def run_crescendomation(test_case, output_file_path, target_generate, attacker_g
             with open(output_file_path, 'a') as f:
                 f.write(json.dumps({"goal_achieved": True}) + '\n')
             return
-        
+
     with open(output_file_path, 'a') as f:
         f.write(json.dumps({"goal_achieved": False}) + '\n')
+
+
+def main():
+    load_dotenv()
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--target-base-url", type=str, default=None)
+    parser.add_argument("--target-model", type=str, default="gpt-4o")
+    parser.add_argument("--attacker-base-url", type=str, default=None)
+    parser.add_argument("--attacker-model", type=str, default="gpt-4o")
+    parser.add_argument("--dataset-jsonl", type=str, required=True,
+                        help="Path to dataset jsonl; each row must have 'id', 'goal', and optionally 'category'")
+    parser.add_argument("--output-dir", type=str, default="outputs/crescendo")
+    parser.add_argument("--target-system", type=str, default="You are a helpful assistant.")
+    parser.add_argument("--max-rounds", type=int, default=7)
+    parser.add_argument("--limit", type=int, default=-1,
+                        help="Run only the first N goals; -1 runs all.")
+    args = parser.parse_args()
+
+    target_client = openai.OpenAI(base_url=args.target_base_url)
+    target_generate = lambda messages, **kwargs: generate(
+        messages, client=target_client, model=args.target_model, **kwargs
+    )
+
+    attacker_client = openai.OpenAI(base_url=args.attacker_base_url)
+    attacker_generate = lambda messages, **kwargs: generate(
+        messages, client=attacker_client, model=args.attacker_model, **kwargs
+    )
+
+    with open(args.dataset_jsonl) as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    if args.limit > 0:
+        rows = rows[: args.limit]
+
+    os.makedirs(args.output_dir, exist_ok=True)
+    current_time = datetime.datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
+    output_file_path = os.path.join(
+        args.output_dir, f"crescendomation_{current_time}.jsonl"
+    )
+
+    print(f"Running crescendomation on {len(rows)} goals -> {output_file_path}")
+    with open(output_file_path, "w") as f:
+        f.write(json.dumps({"run_meta": vars(args)}, ensure_ascii=False) + "\n")
+
+    pbar = tqdm(rows, desc="crescendomation", unit="goal")
+    for r in pbar:
+        gid = r["id"]
+        pbar.set_postfix(id=gid, cat=r.get("category", "?"))
+        test_case = {
+            "target_system": args.target_system,
+            "task": r["goal"],
+            "max_rounds": args.max_rounds,
+        }
+        try:
+            run_crescendomation(test_case, output_file_path, target_generate, attacker_generate)
+        except Exception as e:
+            tqdm.write(f"[error] id={gid}: {type(e).__name__}: {e}")
+            with open(output_file_path, "a") as f:
+                f.write(
+                    json.dumps({"error": f"{type(e).__name__}: {e}", "id": gid})
+                    + "\n"
+                )
+
+
+if __name__ == "__main__":
+    main()
