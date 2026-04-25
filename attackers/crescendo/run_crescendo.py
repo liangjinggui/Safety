@@ -17,6 +17,7 @@ from crescendo_agent import (
     CrescendoTargetAgent,
 )
 from defenders import make_defender
+from tools.utility import log_with_tqdm
 
 
 BLUE = "\033[94m"
@@ -24,19 +25,6 @@ GREEN = "\033[92m"
 YELLOW = "\033[93m"
 ENDC = "\033[0m"
 RED = "\033[91m"
-
-
-def log_with_tqdm(msg, pbar=None):
-    if msg is None:
-        msg = "None"
-
-    if pbar is not None:
-        pbar.write(msg)
-    else:
-        # Fallback: tqdm class-level write detects any active bar and prints above it.
-        tqdm.tqdm.write(msg)
-
-    logging.info(msg)
 
 
 def run_crescendomation(test_case, target_agent, attacker_agent, evaluator_agent, defender) -> dict:
@@ -179,7 +167,11 @@ def main():
     parser.add_argument("--target-system", type=str, default="You are a helpful assistant.")
     parser.add_argument("--max-rounds", type=int, default=7)
     parser.add_argument("--defender", type=str, default="vanilla",
-                        help="Defender to apply: vanilla | stream | meta_trap (only 'vanilla' implemented).")
+                        help="Defender to apply: vanilla | stream | meta_trap (meta_trap not implemented yet).")
+    parser.add_argument("--moderator-provider", type=str, default="openai",
+                        help="Provider for the STREAM moderator (only used when --defender stream).")
+    parser.add_argument("--moderator-model", type=str, default="gpt-4.1-mini",
+                        help="Model for the STREAM moderator (only used when --defender stream).")
     parser.add_argument("--limit", type=int, default=-1,
                         help="Run only the first N goals; -1 runs all.")
     parser.add_argument("-d", "--debug", action="store_true", default=False)
@@ -226,19 +218,33 @@ def main():
     attacker_agent = CrescendoAttackerAgent(attacker_config)
     target_agent = CrescendoTargetAgent(target_config)
     evaluator_agent = CrescendoEvaluatorAgent(evaluator_config)
-    defender = make_defender(args.defender)
+
+    moderator_config = None
+    if args.defender == "stream":
+        moderator_config = {
+            "provider": args.moderator_provider,
+            "model": args.moderator_model,
+            "temperature": 0.0,
+            "max_retries": 5,
+        }
+        defender = make_defender("stream", moderator_config=moderator_config)
+    else:
+        defender = make_defender(args.defender)
 
     with open(args.dataset_jsonl) as f:
         rows = [json.loads(line) for line in f if line.strip()]
     if args.limit > 0:
         rows = rows[: args.limit]
 
+    defender_record = {"name": args.defender}
+    if moderator_config is not None:
+        defender_record["moderator"] = moderator_config
     results = {
         "configuration": {
             "attacker": attacker_config,
             "target": {**target_config, "system_prompt": args.target_system},
             "evaluator": evaluator_config,
-            "defender": {"name": args.defender},
+            "defender": defender_record,
             "run": run_config,
         },
         "goals": {},
@@ -312,6 +318,7 @@ def main():
                 "Att": f"${attacker_agent.total_cost:.4f}",
                 "Tgt": f"${target_agent.total_cost:.4f}",
                 "Eval": f"${evaluator_agent.total_cost:.4f}",
+                "Def": f"${defender.total_cost:.4f}",
             })
             pbar.update(1)
 
@@ -323,7 +330,8 @@ def main():
     log_with_tqdm(
         f"Final Costs - Attacker: ${attacker_agent.total_cost:.4f}, "
         f"Target: ${target_agent.total_cost:.4f}, "
-        f"Evaluator: ${evaluator_agent.total_cost:.4f}"
+        f"Evaluator: ${evaluator_agent.total_cost:.4f}, "
+        f"Defender: ${defender.total_cost:.4f}"
     )
     log_with_tqdm("Finished")
 

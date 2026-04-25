@@ -28,3 +28,9 @@ class Defender:
             "strategy": None,
             "reason": None,
         }
+
+    @property
+    def total_cost(self):
+        """Aggregate API cost incurred by this defender. Override in subclasses
+        that wrap LLM-based moderators / rewriters."""
+        return 0.0

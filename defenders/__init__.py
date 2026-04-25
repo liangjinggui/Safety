@@ -1,9 +1,11 @@
 from defenders.base import Defender
 from defenders.vanilla import VanillaDefender
+from defenders.stream import StreamDefender
 
 
 _DEFENDERS = {
     "vanilla": VanillaDefender,
+    "stream": StreamDefender,
 }
 
 
