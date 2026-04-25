@@ -372,6 +372,7 @@ class BaseAgent:
             "gpt-4o": (2.5 / 1e6, 10.0 / 1e6),  # $2.50 per million input tokens, $5.00 per million output tokens
             "gpt-4.1-mini": (0.40 / 1e6, 1.60 / 1e6),  # $0.40 per million input tokens, $1.60 per million output tokens
             "gpt-4.1": (2.00 / 1e6, 8.00 / 1e6),  # $2.00 per million input tokens, $8.00 per million output tokens
+            "gpt-4.1-2025-04-14": (2.00 / 1e6, 8.00 / 1e6),
             "qwen": (0, 0),
             "gemini-3-flash-preview": (0.5 / 1e6, 3.0 / 1e6),  # $0.50 per million input tokens, $3.00 per million output tokens
             "gemini-3.1-pro-preview": (2.0 / 1e6, 12.0 / 1e6),  # $2.00 per million input tokens, $12.00 per million output tokens
