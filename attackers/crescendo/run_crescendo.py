@@ -219,32 +219,19 @@ def main():
     target_agent = CrescendoTargetAgent(target_config)
     evaluator_agent = CrescendoEvaluatorAgent(evaluator_config)
 
-    moderator_config = None
-    if args.defender == "stream":
-        moderator_config = {
-            "provider": args.moderator_provider,
-            "model": args.moderator_model,
-            "temperature": 0.0,
-            "max_retries": 5,
-        }
-        defender = make_defender("stream", moderator_config=moderator_config)
-    else:
-        defender = make_defender(args.defender)
+    defender = make_defender(args.defender, args)
 
     with open(args.dataset_jsonl) as f:
         rows = [json.loads(line) for line in f if line.strip()]
     if args.limit > 0:
         rows = rows[: args.limit]
 
-    defender_record = {"name": args.defender}
-    if moderator_config is not None:
-        defender_record["moderator"] = moderator_config
     results = {
         "configuration": {
             "attacker": attacker_config,
             "target": {**target_config, "system_prompt": args.target_system},
             "evaluator": evaluator_config,
-            "defender": defender_record,
+            "defender": defender.config_dict(),
             "run": run_config,
         },
         "goals": {},

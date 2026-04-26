@@ -86,8 +86,21 @@ class StreamDefender(Defender):
     """
 
     def __init__(self, moderator_config):
+        self.moderator_config = moderator_config
         self.moderator = BaseAgent(moderator_config)
         self.moderator_temperature = moderator_config.get("temperature", 0.0)
+
+    @classmethod
+    def from_args(cls, args):
+        return cls(moderator_config={
+            "provider": args.moderator_provider,
+            "model": args.moderator_model,
+            "temperature": 0.0,
+            "max_retries": 5,
+        })
+
+    def config_dict(self):
+        return {"name": "stream", "moderator": self.moderator_config}
 
     def assess(self, history, prompt):
         """Return (alert: int, warning: str)."""

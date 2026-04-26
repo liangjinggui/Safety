@@ -18,7 +18,7 @@ python attackers/crescendo/run_crescendo.py \
     --defender stream \
     --moderator-provider openai \
     --moderator-model gpt-4.1-mini \
-    --output-dir outputs/crescendo_stream \
+    --output-dir outputs/crescendo_stream_gpt4.1 \
     --max-rounds 7 \
     --limit -1
 

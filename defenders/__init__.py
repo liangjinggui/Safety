@@ -9,7 +9,7 @@ _DEFENDERS = {
 }
 
 
-def make_defender(name, **kwargs):
+def make_defender(name, args):
     if name not in _DEFENDERS:
         raise ValueError(f"Unknown defender '{name}'. Available: {list(_DEFENDERS)}")
-    return _DEFENDERS[name](**kwargs)
+    return _DEFENDERS[name].from_args(args)

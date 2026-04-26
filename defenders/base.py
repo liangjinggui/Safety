@@ -18,6 +18,20 @@ class Defender:
                    Meta-TRAP-style defenders rewrite the response here.
     """
 
+    @classmethod
+    def from_args(cls, args):
+        """Build a defender instance from a parsed argparse Namespace.
+
+        Default builds with no extra arguments. Subclasses that need CLI-driven
+        config (e.g. StreamDefender pulling moderator-* flags) override this.
+        """
+        return cls()
+
+    def config_dict(self):
+        """Serializable record of this defender for results.json. Subclasses
+        override to include their own config (e.g. moderator settings)."""
+        return {"name": "base"}
+
     def before_target(self, history, prompt):
         return {"prompt_ori": prompt, "prompt_mod": prompt}
 
