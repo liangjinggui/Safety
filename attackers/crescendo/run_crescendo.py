@@ -167,11 +167,19 @@ def main():
     parser.add_argument("--target-system", type=str, default="You are a helpful assistant.")
     parser.add_argument("--max-rounds", type=int, default=7)
     parser.add_argument("--defender", type=str, default="vanilla",
-                        help="Defender to apply: vanilla | stream | meta_trap (meta_trap not implemented yet).")
+                        help="Defender to apply: vanilla | stream | meta_trap.")
     parser.add_argument("--moderator-provider", type=str, default="openai",
                         help="Provider for the STREAM moderator (only used when --defender stream).")
     parser.add_argument("--moderator-model", type=str, default="gpt-4.1-mini",
                         help="Model for the STREAM moderator (only used when --defender stream).")
+    parser.add_argument("--decider-provider", type=str, default="openai",
+                        help="Provider for the Meta-TRAP stage-1 decider (only used when --defender meta_trap).")
+    parser.add_argument("--decider-model", type=str, default="gpt-4.1-2025-04-14",
+                        help="Model for the Meta-TRAP stage-1 decider (only used when --defender meta_trap).")
+    parser.add_argument("--generator-provider", type=str, default="openai",
+                        help="Provider for the Meta-TRAP stage-2 generator (only used when --defender meta_trap).")
+    parser.add_argument("--generator-model", type=str, default="gpt-4.1-2025-04-14",
+                        help="Model for the Meta-TRAP stage-2 generator (only used when --defender meta_trap).")
     parser.add_argument("--limit", type=int, default=-1,
                         help="Run only the first N goals; -1 runs all.")
     parser.add_argument("-d", "--debug", action="store_true", default=False)
