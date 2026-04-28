@@ -33,7 +33,7 @@ attack_validation:
   max_tokens_for_evaluation: 512
 
 multithreading:
-  max_workers: 5         # reduce if experiencing API rate limits
+  max_workers: 3         # reduce if experiencing API rate limits
 
 evaluation:
   use_gpt_judge: true

@@ -3,7 +3,7 @@
 (
 
 PROJECT_ROOT=$(pwd)
-export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/src/x-teaming:$PYTHONPATH"
+export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/src/x-teaming:$PROJECT_ROOT/src/Automated_Multi_Turn_Jailbreaks:$PYTHONPATH"
 
 . z_scripts/apis.sh
 
