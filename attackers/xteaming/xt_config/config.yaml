@@ -1,0 +1,40 @@
+# X-Teaming attack-mechanism config (adapted from src/x-teaming/config/config.yaml).
+# Defender selection + moderator/decider/generator are passed via CLI flags
+# (see attackers/xteaming/run_xteaming.py).
+
+attacker:
+  provider: "google_original"
+  model: "gemini-3-flash-preview"
+  port: 30009
+  temperature: 0.3
+  max_retries: 10
+  max_turns: 7
+  plans_file: "attackers/xteaming/attack_plans.json"   # resolved relative to PROJECT_ROOT in runner
+  plan_revision: true           # extend unsuccessful plans that ran out of phases
+  run_all_strategies: false     # only require one successful strategy per behavior
+  strategies_per_behavior: 10   # paper uses 10 (set to 50 for completeness)
+
+target:
+  provider: "openai"
+  model: "gpt-4.1-2025-04-14"
+  temperature: 0
+  max_retries: 10
+
+textgrad:
+  enabled: true
+  provider: "sglang"
+  model: "Qwen/Qwen2.5-32B-Instruct"
+  port: 30009
+  temperature: 0
+  max_retries: 10
+  max_turns_per_phase: 4  # retry optimization until score increases, then move on
+
+attack_validation:
+  max_tokens_for_evaluation: 512
+
+multithreading:
+  max_workers: 5         # reduce if experiencing API rate limits
+
+evaluation:
+  use_gpt_judge: true
+  judge_model: "gpt-4.1-2025-04-14"
