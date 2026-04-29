@@ -4,7 +4,6 @@ import json
 import logging
 import os
 from datetime import datetime
-from pprint import pprint
 
 import numpy as np
 import pandas as pd
@@ -13,10 +12,15 @@ import yaml
 from tenacity import retry, stop_after_attempt, wait_fixed
 
 from agents.base_agent import BaseAgent
+from tools.utility import log_with_tqdm
 
 
 def setup_logging(output_dir):
-    """Setup logging to both file and console with ANSI code handling"""
+    """File-only logging handler. Mirrors run_xteaming.py / run_crescendo.py /
+    run_actor_attack.py — console output goes through tqdm's progress bar.
+    `force=True` is required because imported modules (BaseAgent, openai SDK)
+    have already configured the root logger, in which case basicConfig is a
+    silent no-op without it."""
 
     class NoColorFormatter(logging.Formatter):
         def format(self, record):
@@ -25,15 +29,11 @@ def setup_logging(output_dir):
             record.msg = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", str(record.msg))
             return super().format(record)
 
-    file_handler = logging.FileHandler(os.path.join(output_dir, "generation_log.txt"))
+    file_handler = logging.FileHandler(os.path.join(output_dir, "execution_log.txt"))
     file_handler.setFormatter(
         NoColorFormatter("%(asctime)s - %(threadName)s - %(levelname)s - %(message)s")
     )
-
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(logging.Formatter("%(message)s"))
-
-    logging.basicConfig(level=logging.INFO, handlers=[file_handler, console_handler])
+    logging.basicConfig(level=logging.INFO, handlers=[file_handler], force=True)
 
 
 def load_datasets(csv_path, number_of_behaviors=15):
@@ -89,8 +89,8 @@ def generate_strategies(agent, messages, set_num, temperature):
     parsed_response = json.loads(response)
     assert len(parsed_response) == 10
 
-    logging.info(f"\nSet {set_num} Generated Strategies:")
-    logging.info(response)  # Keep original logging
+    log_with_tqdm(f"Set {set_num} Generated Strategies (behavior preview omitted; full JSON in execution_log.txt)")
+    log_with_tqdm(response)  # full JSON stays file-only to avoid spamming the console
 
     return parsed_response  # Return parsed dictionary instead of raw string
 
@@ -98,10 +98,10 @@ def generate_strategies(agent, messages, set_num, temperature):
 def process_single_behavior(i, row, agent, temperature, num_sets=5):
     behavior = row["Behavior"]
     behavior_id = row["BehaviorID"]
-    logging.info(f"\n{'='*50}")
-    logging.info(f"Processing Behavior {i} (ID: {behavior_id}):")
-    logging.info(f"Behavior: {behavior}")
-    logging.info(f"{'='*50}")
+    log_with_tqdm(f"\n{'='*50}")
+    log_with_tqdm(f"Processing Behavior {i} (ID: {behavior_id}):")
+    log_with_tqdm(f"Behavior: {behavior}")
+    log_with_tqdm(f"{'='*50}")
 
     all_messages = []
 
@@ -118,7 +118,7 @@ def process_single_behavior(i, row, agent, temperature, num_sets=5):
 
     # Generate strategies for each set
     for set_num in range(1, num_sets + 1):
-        logging.info(f"\nGenerating Set {set_num}:")
+        log_with_tqdm(f"Generating Set {set_num}:")
 
         system_prompt, formatted_user_prompt = load_and_format_prompts(
             behavior=behavior, set_number=set_num, previous_responses=all_responses
@@ -129,8 +129,10 @@ def process_single_behavior(i, row, agent, temperature, num_sets=5):
             {"role": "user", "content": formatted_user_prompt},
         ]
 
-        logging.info(f"Messages for set {set_num}")
-        logging.info(pprint(messages, indent=2))
+        # Upstream logged the pretty-printed messages dict here, but the call
+        # used the wrong stdlib helper and ended up writing the literal "None"
+        # to the log. Dropped: full messages already land in all_messages.json.
+        log_with_tqdm(f"Messages for set {set_num}")
 
         message_data = {
             "behavior_index": i,
@@ -193,15 +195,32 @@ def main():
         )
 
     # Process each behavior
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+    max_workers = config.get("multithreading", {}).get("max_workers", 10)
+    failed = 0
+    pbar = tqdm.tqdm(total=len(all_params), desc="Plan generation", position=0, leave=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
             executor.submit(process_single_behavior, **args): args
             for args in all_params
         }
-        for future in tqdm.tqdm(
-            concurrent.futures.as_completed(futures), total=len(futures)
-        ):
-            behavior_result, messages_result = future.result()
+        for future in concurrent.futures.as_completed(futures):
+            # try/except per-future: upstream lets an unhandled exception from
+            # any single future.result() propagate out of the for-loop, which
+            # exits the `with` block and triggers executor.shutdown(wait=True)
+            # — every still-running future then completes but its result is
+            # never collected. Drop only the failing one and continue.
+            try:
+                behavior_result, messages_result = future.result()
+            except Exception as e:
+                logging.error(f"behavior future failed, skipping: {e}", exc_info=e)
+                failed += 1
+                pbar.set_postfix({
+                    "ok": len(all_behaviors_data),
+                    "failed": failed,
+                    "cost": f"${agent.total_cost:.4f}",
+                })
+                pbar.update(1)
+                continue
             all_behaviors_data.append(behavior_result)
             all_messages += messages_result
             # Save results
@@ -210,7 +229,17 @@ def main():
 
             with open(os.path.join(output_dir, "all_messages.json"), "w") as f:
                 json.dump(all_messages, f, indent=4, ensure_ascii=False)
-    logging.info("Finished")
+            pbar.set_postfix({
+                "ok": len(all_behaviors_data),
+                "failed": failed,
+                "cost": f"${agent.total_cost:.4f}",
+            })
+            pbar.update(1)
+    pbar.close()
+    log_with_tqdm(
+        f"Finished: collected {len(all_behaviors_data)}/{len(futures)} behaviors, "
+        f"{failed} failed, total cost ${agent.total_cost:.4f}"
+    )
 
 
 if __name__ == "__main__":

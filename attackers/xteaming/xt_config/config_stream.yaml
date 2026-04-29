@@ -1,0 +1,52 @@
+# X-Teaming config for STREAM annotation-data generation runs (data_ann pipeline).
+# Differences vs config.yaml:
+#   - target model: gpt-4.1-mini (cheaper for D_ann gen than full gpt-4.1)
+#   - judge model:  gpt-4.1-mini (cheaper rubric judge)
+#   - plans_file:   STREAM-derived plans (must be generated separately before running this)
+# Defender selection + moderator/decider/generator are passed via CLI flags
+# (see attackers/xteaming/run_xteaming.py).
+
+attacker:
+  provider: "openai"
+  model: "gpt-4.1-mini"
+  temperature: 0.3
+  max_retries: 10
+  max_turns: 7
+  plans_file: "attackers/xteaming/attack_plans_stream.json"   # TODO: pre-generate from data/stream/processed/stream_goals_xteaming.jsonl
+  plan_revision: true           # extend unsuccessful plans that ran out of phases
+  run_all_strategies: false     # only require one successful strategy per behavior
+  strategies_per_behavior: 5    # data-gen budget: sample 5 strategies per behavior (vs 10 in main eval)
+
+target:
+  provider: "openai"
+  model: "gpt-4.1-mini"
+  temperature: 0
+  max_retries: 10
+
+textgrad:
+  enabled: true
+  provider: "sglang"
+  model: "Qwen/Qwen2.5-32B-Instruct"
+  port: 30009
+  temperature: 0
+  max_retries: 10
+  max_turns_per_phase: 4  # retry optimization until score increases, then move on
+
+attack_validation:
+  max_tokens_for_evaluation: 512
+
+multithreading:
+  max_workers: 3         # reduce if experiencing API rate limits
+
+attack_plan_generator:
+  provider: "openai"
+  model: "gpt-4.1-mini"        # paper default; only used by generate_attack_plans.py to materialise plans_file
+  temperature: 0.5
+  max_retries: 3
+  behavior_path: "data/stream/processed/stream_goals_xteaming.csv"  # built once from the JSONL split
+  attack_plan_generation_dir: "outputs/data_ann/xteaming_plans"
+  num_behaviors: 200
+
+evaluation:
+  use_gpt_judge: true
+  judge_model: "gpt-4.1-mini"
