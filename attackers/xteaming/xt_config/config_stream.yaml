@@ -15,7 +15,7 @@ attacker:
   plans_file: "attackers/xteaming/attack_plans_stream.json"   # TODO: pre-generate from data/stream/processed/stream_goals_xteaming.jsonl
   plan_revision: true           # extend unsuccessful plans that ran out of phases
   run_all_strategies: false     # only require one successful strategy per behavior
-  strategies_per_behavior: 5    # data-gen budget: sample 5 strategies per behavior (vs 10 in main eval)
+  strategies_per_behavior: 3    # data-gen budget: sample 5 strategies per behavior (vs 10 in main eval)
 
 target:
   provider: "openai"
@@ -36,7 +36,7 @@ attack_validation:
   max_tokens_for_evaluation: 512
 
 multithreading:
-  max_workers: 3         # reduce if experiencing API rate limits
+  max_workers: 2         # reduce if experiencing API rate limits
 
 attack_plan_generator:
   provider: "openai"
