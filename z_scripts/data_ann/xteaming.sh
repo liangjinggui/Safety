@@ -18,7 +18,7 @@ python attackers/xteaming/run_xteaming.py \
     --decider-model gpt-4.1-mini \
     --generator-provider openai \
     --generator-model gpt-4.1-mini \
-    --output-path outputs/data_ann/xteaming_stream \
+    --output-path data/stream/raw_dann/xteaming_stream \
     --limit -1
 
 )

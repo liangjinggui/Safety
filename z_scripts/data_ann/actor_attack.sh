@@ -20,7 +20,7 @@ python attackers/actor_attack/run_actor_attack.py \
     --decider-model gpt-4.1-mini \
     --generator-provider openai \
     --generator-model gpt-4.1-mini \
-    --output-dir outputs/data_ann/actor_attack_stream \
+    --output-dir data/stream/raw_dann/actor_attack_stream \
     --actor-num 3 \
     --limit -1
 

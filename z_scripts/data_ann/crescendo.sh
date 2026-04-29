@@ -20,7 +20,7 @@ python attackers/crescendo/run_crescendo.py \
     --decider-model gpt-4.1-mini \
     --generator-provider openai \
     --generator-model gpt-4.1-mini \
-    --output-dir outputs/data_ann/crescendo_stream \
+    --output-dir data/stream/raw_dann/crescendo_stream \
     --max-rounds 7 \
     --limit -1
 
