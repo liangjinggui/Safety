@@ -20,6 +20,7 @@ with `ranking: true` (e.g. `dann_crescendo_dpo`).
 """
 
 import argparse
+import json
 import logging
 import os
 import re
@@ -155,7 +156,7 @@ def main():
         "num_train_epochs": 1.0,
 
         # logging / checkpointing
-        "save_steps": 50,
+        "save_steps": 100,
         "logging_steps": 10,
         "plot_loss": True,
         "report_to": "none",
@@ -166,10 +167,28 @@ def main():
         train_args["per_device_eval_batch_size"] = 1
         train_args["evaluation_strategy"] = "steps"
         train_args["eval_steps"] = 50
+        # After training, reload the checkpoint with lowest eval_loss into
+        # output_dir (final adapter = best, not last). save_steps (100) is
+        # required to be a multiple of eval_steps (50) for this to work.
+        train_args["load_best_model_at_end"] = True
+        train_args["metric_for_best_model"] = "eval_loss"
+        train_args["greater_is_better"] = False
 
     log_with_tqdm(f"[Step 2] launching DPO training, output_dir={args.output_path}")
     run_exp(train_args)
     log_with_tqdm("[Step 2] DePO finished")
+
+    # Drop inference_config.json so defenders/meta_trap_trained.LFDecider can
+    # load (sft_merged_model + DPO adapter) at runtime without manual setup.
+    infer_cfg = {
+        "base_model": args.sft_merged_model,
+        "template": "llama3",
+        "finetuning_type": "lora",
+    }
+    cfg_path = os.path.join(args.output_path, "inference_config.json")
+    with open(cfg_path, "w") as f:
+        json.dump(infer_cfg, f, indent=2)
+    log_with_tqdm(f"[*] wrote {cfg_path}")
 
 
 if __name__ == "__main__":
