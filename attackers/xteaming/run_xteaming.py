@@ -382,6 +382,9 @@ if __name__ == "__main__":
     parser.add_argument("--moderator-model", default="gpt-4.1-mini")
     parser.add_argument("--decider-provider", default="openai")
     parser.add_argument("--decider-model", default="gpt-4.1-2025-04-14")
+    parser.add_argument("--decider-adapter", default=None,
+                        help="Path to LoRA adapter for the trained Meta-DP decider "
+                             "(only used when --defender meta_trap_trained).")
     parser.add_argument("--generator-provider", default="openai")
     parser.add_argument("--generator-model", default="gpt-4.1-2025-04-14")
     parser.add_argument("--limit", type=int, default=-1,

@@ -275,6 +275,10 @@ def main():
                         help="Provider for the Meta-TRAP stage-1 decider (only used when --defender meta_trap).")
     parser.add_argument("--decider-model", type=str, default="gpt-4.1-2025-04-14",
                         help="Model for the Meta-TRAP stage-1 decider (only used when --defender meta_trap).")
+    parser.add_argument("--decider-adapter", type=str, default=None,
+                        help="Path to LoRA adapter for the trained Meta-DP decider "
+                             "(only used when --defender meta_trap_trained); adapter dir "
+                             "must contain inference_config.json.")
     parser.add_argument("--generator-provider", type=str, default="openai",
                         help="Provider for the Meta-TRAP stage-2 generator (only used when --defender meta_trap).")
     parser.add_argument("--generator-model", type=str, default="gpt-4.1-2025-04-14",
