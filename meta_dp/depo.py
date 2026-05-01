@@ -24,10 +24,56 @@ import json
 import logging
 import os
 import re
+import shutil
 
 from llamafactory.train.tuner import run_exp, export_model
 
 from tools.utility import log_with_tqdm
+
+
+def promote_best_checkpoint(output_dir):
+    """Pick the saved checkpoint with the lowest eval_loss in trainer_log.jsonl
+    and copy its adapter+tokenizer files into output_dir root. Replaces
+    Trainer's `load_best_model_at_end=True` path, which hangs in DDP+PEFT
+    runs (rank 0 stalls inside PEFT.load_adapter — usually on a HF Hub
+    metadata fetch — while other ranks time out on the next NCCL collective).
+    """
+    log_path = os.path.join(output_dir, "trainer_log.jsonl")
+    if not os.path.exists(log_path):
+        log_with_tqdm(f"[!] no trainer_log.jsonl at {log_path}; skip best promotion")
+        return
+
+    eval_history = {}
+    with open(log_path) as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if "eval_loss" in e and "current_steps" in e:
+                eval_history[e["current_steps"]] = e["eval_loss"]
+    if not eval_history:
+        log_with_tqdm("[!] no eval_loss entries in trainer_log.jsonl; skip best promotion")
+        return
+
+    saved = [
+        int(d.split("-", 1)[1])
+        for d in os.listdir(output_dir)
+        if d.startswith("checkpoint-") and d.split("-", 1)[1].isdigit()
+    ]
+    saved_with_eval = [(s, eval_history[s]) for s in saved if s in eval_history]
+    if not saved_with_eval:
+        log_with_tqdm(f"[!] no saved checkpoint has eval data; skip best promotion")
+        return
+    best_step, best_loss = min(saved_with_eval, key=lambda x: x[1])
+
+    src_dir = os.path.join(output_dir, f"checkpoint-{best_step}")
+    skip = {"optimizer.pt", "scheduler.pt", "trainer_state.json", "training_args.bin"}
+    log_with_tqdm(f"[*] promoting {src_dir} (eval_loss={best_loss:.6f}) -> {output_dir}/")
+    for fn in os.listdir(src_dir):
+        if fn in skip or fn.startswith("rng_state_"):
+            continue
+        shutil.copy2(os.path.join(src_dir, fn), os.path.join(output_dir, fn))
 
 
 def setup_logging(output_dir):
@@ -166,20 +212,21 @@ def main():
         train_args["eval_dataset"] = args.eval_dataset
         train_args["per_device_eval_batch_size"] = 1
         train_args["evaluation_strategy"] = "steps"
-        train_args["eval_steps"] = 50
-        # After training, reload the checkpoint with lowest eval_loss into
-        # output_dir (final adapter = best, not last). save_steps (100) is
-        # required to be a multiple of eval_steps (50) for this to work.
-        train_args["load_best_model_at_end"] = True
-        train_args["metric_for_best_model"] = "eval_loss"
-        train_args["greater_is_better"] = False
+        # eval_steps == save_steps so best eval step is always a saved
+        # checkpoint; promote_best_checkpoint can copy it verbatim.
+        train_args["eval_steps"] = 100
 
     log_with_tqdm(f"[Step 2] launching DPO training, output_dir={args.output_path}")
     run_exp(train_args)
     log_with_tqdm("[Step 2] DePO finished")
 
-    # Drop inference_config.json so defenders/meta_trap_trained.LFDecider can
-    # load (sft_merged_model + DPO adapter) at runtime without manual setup.
+    # Post-train work runs only on rank 0 to avoid 4 processes racing on the
+    # same files. Other ranks just exit cleanly.
+    if int(os.environ.get("LOCAL_RANK", "0")) != 0:
+        return
+
+    promote_best_checkpoint(args.output_path)
+
     infer_cfg = {
         "base_model": args.sft_merged_model,
         "template": "llama3",

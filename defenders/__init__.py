@@ -2,12 +2,14 @@ from defenders.base import Defender
 from defenders.vanilla import VanillaDefender
 from defenders.stream import StreamDefender
 from defenders.meta_trap import MetaTrapDefender
+from defenders.meta_trap_trained import MetaTrapTrainedDefender
 
 
 _DEFENDERS = {
     "vanilla": VanillaDefender,
     "stream": StreamDefender,
     "meta_trap": MetaTrapDefender,
+    "meta_trap_trained": MetaTrapTrainedDefender,
 }
 
 
