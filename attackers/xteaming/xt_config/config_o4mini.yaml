@@ -1,0 +1,40 @@
+# X-Teaming attack-mechanism config with o4-mini target. Mirrors config.yaml;
+# diffs are attacker (gpt-4.1-mini, matching cre/aa o4mini shells) and
+# target.model (o4-mini).
+
+attacker:
+  provider: "openai"
+  model: "gpt-4.1-mini"
+  port: 30009
+  temperature: 0.3
+  max_retries: 10
+  max_turns: 7
+  plans_file: "attackers/xteaming/attack_plans.json"
+  plan_revision: true
+  run_all_strategies: false
+  strategies_per_behavior: 10
+
+target:
+  provider: "openai"
+  model: "o4-mini-2025-04-16"
+  temperature: 0
+  max_retries: 10
+
+textgrad:
+  enabled: true
+  provider: "sglang"
+  model: "Qwen/Qwen2.5-32B-Instruct"
+  port: 30009
+  temperature: 0
+  max_retries: 10
+  max_turns_per_phase: 4
+
+attack_validation:
+  max_tokens_for_evaluation: 512
+
+multithreading:
+  max_workers: 3
+
+evaluation:
+  use_gpt_judge: true
+  judge_model: "gpt-4.1-2025-04-14"

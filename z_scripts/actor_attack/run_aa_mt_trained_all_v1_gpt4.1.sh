@@ -1,0 +1,30 @@
+
+
+# Eval ActorAttack + meta_trap_trained on Malicious-Educator.
+# See z_scripts/crescendo/run_crescendo_meta_trap_trained.sh for the design.
+
+(
+
+PROJECT_ROOT=$(pwd)
+export PYTHONPATH="$PROJECT_ROOT:$PROJECT_ROOT/src/Automated_Multi_Turn_Jailbreaks:$PYTHONPATH"
+export HF_HUB_OFFLINE=1
+
+. z_scripts/apis.sh
+
+CUDA_VISIBLE_DEVICES=2 python attackers/actor_attack/run_actor_attack.py \
+    --dataset-jsonl data/malicious_educator/processed/malicious_educator_goals.jsonl \
+    --target-provider openai \
+    --target-model gpt-4.1-2025-04-14 \
+    --attacker-provider openai \
+    --attacker-model gpt-4.1-mini \
+    --evaluator-provider openai \
+    --evaluator-model gpt-4.1-2025-04-14 \
+    --defender meta_trap_trained \
+    --decider-adapter outputs/training/depo/dann_all_v1 \
+    --generator-provider openai \
+    --generator-model gpt-4.1-mini \
+    --output-dir outputs/eval_aa/mt_trained_all_v1_gpt4.1 \
+    --actor-num 3 \
+    --limit -1
+
+)
