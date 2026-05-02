@@ -12,7 +12,7 @@ attacker:
   plans_file: "attackers/xteaming/attack_plans.json"
   plan_revision: true
   run_all_strategies: false
-  strategies_per_behavior: 10
+  strategies_per_behavior: 5
 
 target:
   provider: "openai"
