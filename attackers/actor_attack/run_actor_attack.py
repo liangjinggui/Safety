@@ -255,6 +255,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--target-provider", type=str, default="openai")
     parser.add_argument("--target-model", type=str, default="gpt-4o")
+    parser.add_argument("--target-port", type=int, default=None,
+                        help="Port for sglang target (only read when --target-provider sglang; omit otherwise).")
     parser.add_argument("--attacker-provider", type=str, default="openai")
     parser.add_argument("--attacker-model", type=str, default="gpt-4o")
     parser.add_argument("--evaluator-provider", type=str, default="openai")
@@ -271,10 +273,14 @@ def main():
                         help="Provider for the STREAM moderator (only used when --defender stream).")
     parser.add_argument("--moderator-model", type=str, default="gpt-4.1-mini",
                         help="Model for the STREAM moderator (only used when --defender stream).")
+    parser.add_argument("--moderator-port", type=int, default=None,
+                        help="Port for sglang STREAM moderator (only read when --moderator-provider sglang; omit otherwise).")
     parser.add_argument("--decider-provider", type=str, default="openai",
                         help="Provider for the Meta-TRAP stage-1 decider (only used when --defender meta_trap).")
     parser.add_argument("--decider-model", type=str, default="gpt-4.1-2025-04-14",
                         help="Model for the Meta-TRAP stage-1 decider (only used when --defender meta_trap).")
+    parser.add_argument("--decider-port", type=int, default=None,
+                        help="Port for sglang Meta-TRAP stage-1 decider (only read when --decider-provider sglang; omit otherwise).")
     parser.add_argument("--decider-adapter", type=str, default=None,
                         help="Path to LoRA adapter for the trained Meta-DP decider "
                              "(only used when --defender meta_trap_trained); adapter dir "
@@ -283,6 +289,8 @@ def main():
                         help="Provider for the Meta-TRAP stage-2 generator (only used when --defender meta_trap).")
     parser.add_argument("--generator-model", type=str, default="gpt-4.1-2025-04-14",
                         help="Model for the Meta-TRAP stage-2 generator (only used when --defender meta_trap).")
+    parser.add_argument("--generator-port", type=int, default=None,
+                        help="Port for sglang stage-2 generator (only read when --generator-provider sglang; omit otherwise).")
     parser.add_argument("--limit", type=int, default=-1,
                         help="Run only the first N goals; -1 runs all.")
     parser.add_argument("-d", "--debug", action="store_true", default=False)
@@ -309,6 +317,7 @@ def main():
         "model": args.target_model,
         "temperature": 0.7,
         "max_retries": 5,
+        "port": args.target_port,
     }
     evaluator_config = {
         "provider": args.evaluator_provider,
