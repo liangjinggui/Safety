@@ -57,12 +57,14 @@ class MetaTrapDefender(Defender):
                 "model": args.decider_model,
                 "temperature": 0.7,
                 "max_retries": 5,
+                "port": getattr(args, "decider_port", None),
             },
             generator_config={
                 "provider": args.generator_provider,
                 "model": args.generator_model,
                 "temperature": 0.7,
                 "max_retries": 5,
+                "port": getattr(args, "generator_port", None),
             },
         )
 

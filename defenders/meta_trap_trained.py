@@ -229,6 +229,7 @@ class MetaTrapTrainedDefender(Defender):
                 "model": args.generator_model,
                 "temperature": 0.7,
                 "max_retries": 5,
+                "port": getattr(args, "generator_port", None),
             },
         )
 

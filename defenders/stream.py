@@ -97,6 +97,7 @@ class StreamDefender(Defender):
             "model": args.moderator_model,
             "temperature": 0.0,
             "max_retries": 5,
+            "port": getattr(args, "moderator_port", None),
         })
 
     def config_dict(self):
