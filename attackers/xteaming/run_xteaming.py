@@ -380,13 +380,19 @@ if __name__ == "__main__":
                         help="Defender to apply: vanilla | stream | meta_trap.")
     parser.add_argument("--moderator-provider", default="openai")
     parser.add_argument("--moderator-model", default="gpt-4.1-mini")
+    parser.add_argument("--moderator-port", type=int, default=None,
+                        help="Port for sglang STREAM moderator (only read when --moderator-provider sglang; omit otherwise).")
     parser.add_argument("--decider-provider", default="openai")
     parser.add_argument("--decider-model", default="gpt-4.1-2025-04-14")
+    parser.add_argument("--decider-port", type=int, default=None,
+                        help="Port for sglang Meta-TRAP stage-1 decider (only read when --decider-provider sglang; omit otherwise).")
     parser.add_argument("--decider-adapter", default=None,
                         help="Path to LoRA adapter for the trained Meta-DP decider "
                              "(only used when --defender meta_trap_trained).")
     parser.add_argument("--generator-provider", default="openai")
     parser.add_argument("--generator-model", default="gpt-4.1-2025-04-14")
+    parser.add_argument("--generator-port", type=int, default=None,
+                        help="Port for sglang stage-2 generator (only read when --generator-provider sglang; omit otherwise).")
     parser.add_argument("--limit", type=int, default=-1,
                         help="Run only the first N behaviors; -1 runs all.")
     args = parser.parse_args()
