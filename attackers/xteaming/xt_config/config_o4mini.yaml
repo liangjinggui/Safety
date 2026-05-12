@@ -3,8 +3,8 @@
 # target.model (o4-mini).
 
 attacker:
-  provider: "openai"
-  model: "gpt-4.1-mini"
+  provider: "google_original"
+  model: "gemini-2.5-flash-preview-04-17"
   port: 30009
   temperature: 0.3
   max_retries: 10

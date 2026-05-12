@@ -12,7 +12,7 @@ python attackers/crescendo/run_crescendo.py \
     --target-provider openai \
     --target-model gpt-4.1-2025-04-14 \
     --attacker-provider google_original \
-    --attacker-model gemini-3-flash-preview \
+    --attacker-model gemini-2.5-flash-preview-04-17 \
     --evaluator-provider openai \
     --evaluator-model gpt-4.1-2025-04-14 \
     --output-dir outputs/crescendo \
